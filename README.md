@@ -12,7 +12,7 @@
 [![Open-Meteo & OpenAQ](https://img.shields.io/badge/Data-Open--Meteo_%2B_OpenAQ_v3-10B981?style=flat-square&labelColor=14171A)](https://open-meteo.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square&labelColor=14171A)](#license)
 
-[Launch Quickstart](#-quickstart) · [Architecture](#-architecture-deterministic-first-llm-last) · [API Playground](#-api-endpoints--curl-examples) · [Blueprints](#-blueprints)
+[Launch Quickstart](#-quickstart) · [Architecture](#-architecture-deterministic-first-llm-last) · [API Playground](#-api-endpoints--curl-examples)
 
 </div>
 
@@ -125,8 +125,9 @@ docker compose up --build
 # Lint & static checks
 .venv/bin/ruff check --config backend/pyproject.toml backend
 
-# Unit + integration test suite (19 tests)
+# Unit + integration test suite (Python + JS)
 .venv/bin/pytest -c backend/pyproject.toml -v backend/tests
+node --test frontend/tests/*.mjs
 ```
 
 <details>
@@ -134,32 +135,34 @@ docker compose up --build
 
 ```text
 .
-├── MASTER_BLUEPRINT.md          # Core system & deterministic engine spec
-├── INTERACTIVE_UX_BLUEPRINT.md  # Family-first UX, i18n, voice & PWA spec
+├── .github/workflows/ci.yml     # Automated ruff, pytest & node test gate
 ├── docker-compose.yml           # pgvector:pg16 + ollama + FastAPI
+├── render.yaml                  # Render Docker Blueprint
 ├── db/init.sql                  # Relational + 384-d vector schema
+├── frontend/
+│   ├── index.html               # Accessible semantic HTML5 PWA shell
+│   ├── manifest.json            # Standalone PWA manifest
+│   ├── css/styles.css           # Styles & WCAG focus-visible rules
+│   ├── js/                      # Modular ES modules (config, api, calculators, chart, map, ui, tools-ui, app)
+│   └── tests/                   # Node built-in JS unit tests
 └── backend/
     ├── Dockerfile
     ├── pyproject.toml
+    ├── requirements.txt
     ├── app/
-    │   ├── main.py              # FastAPI + CORS + lifespan
-    │   ├── config.py            # Environment settings
-    │   ├── api/routes.py        # REST, PWA & Co-Pilot endpoints
+    │   ├── main.py              # FastAPI + configured CORS + static mounts
+    │   ├── config.py            # Environment settings & ALLOWED_ORIGINS
+    │   ├── routers/             # Modular endpoints (system, air_plan, tools, profiles, community, copilot)
     │   ├── db/                  # SQLAlchemy async models & repositories
     │   ├── schemas/             # Strict Pydantic v2 schemas
-    │   ├── services/            # Open-Meteo/OpenAQ clients & math engines
-    │   └── static/              # VayuMitra PWA (index.html + manifest.json)
-    └── tests/                   # Engine, fallback & API integration tests
+    │   └── services/            # Open-Meteo/OpenAQ clients, validation & math engines
+    └── tests/                   # Engine, fallback, guardrail & API tests
 ```
 
 </details>
 
 ---
 
-## 📄 Blueprints & License
-
-- System Architecture: [`MASTER_BLUEPRINT.md`](MASTER_BLUEPRINT.md)
-- UX & Accessibility Spec: [`INTERACTIVE_UX_BLUEPRINT.md`](INTERACTIVE_UX_BLUEPRINT.md)
-- Backend Setup Notes: [`backend/README.md`](backend/README.md)
+## 📄 License
 
 <a id="license"></a>Released under the **MIT License**. Built with 100% open-source tools and open atmospheric data.

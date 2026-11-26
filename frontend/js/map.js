@@ -1,14 +1,5 @@
 /* global L */
 
-export function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 export function generateDefaultPinsForCity(city) {
   const { name, lat, lon } = city;
   const in24h = new Date(Date.now() + 21 * 3600000).toISOString();
@@ -46,6 +37,32 @@ export function generateDefaultPinsForCity(city) {
   ];
 }
 
+function buildPopupNode(meta, pin) {
+  const wrap = document.createElement('div');
+  wrap.style.fontFamily = 'Inter,sans-serif';
+  wrap.style.minWidth = '190px';
+
+  const label = document.createElement('div');
+  label.style.fontSize = '10px';
+  label.style.fontWeight = '700';
+  label.style.color = meta.color;
+  label.textContent = meta.label;
+
+  const title = document.createElement('div');
+  title.style.fontSize = '13px';
+  title.style.fontWeight = '800';
+  title.style.margin = '2px 0';
+  title.textContent = pin.title;
+
+  const desc = document.createElement('div');
+  desc.style.fontSize = '12px';
+  desc.style.color = '#475569';
+  desc.textContent = pin.description || '';
+
+  wrap.append(label, title, desc);
+  return wrap;
+}
+
 export class CommunityMapController {
   constructor({ onSelectCoords, onUpvote }) {
     this.map = null;
@@ -63,9 +80,7 @@ export class CommunityMapController {
       }).addTo(this.map);
       this.markersLayer = L.layerGroup().addTo(this.map);
       this.map.on('click', (e) => {
-        const clickLat = Number(e.latlng.lat.toFixed(5));
-        const clickLon = Number(e.latlng.lng.toFixed(5));
-        this.onSelectCoords(clickLat, clickLon);
+        this.onSelectCoords(Number(e.latlng.lat.toFixed(5)), Number(e.latlng.lng.toFixed(5)));
       });
     } else {
       this.map.setView([lat, lon], 14);
@@ -95,37 +110,60 @@ export class CommunityMapController {
 
     filtered.forEach((pin) => {
       const meta = typeMeta[pin.pin_type] || typeMeta.clean_air_shelter;
+      const dotNode = document.createElement('div');
+      dotNode.style.cssText = `background:${meta.color};width:22px;height:22px;border-radius:50%;border:3px solid #14171A;box-shadow:0 3px 8px rgba(0,0,0,0.35);`;
+
       const icon = L.divIcon({
         className: 'custom-vayu-pin',
-        html: `<div style="background:${meta.color};width:22px;height:22px;border-radius:50%;border:3px solid #14171A;box-shadow:0 3px 8px rgba(0,0,0,0.35);"></div>`,
+        html: dotNode.outerHTML,
         iconSize: [22, 22],
         iconAnchor: [11, 11],
       });
       const marker = L.marker([pin.latitude, pin.longitude], { icon }).addTo(this.markersLayer);
-      marker.bindPopup(`
-        <div style="font-family:Inter,sans-serif;min-width:190px;">
-          <div style="font-size:10px;font-weight:700;color:${meta.color};">${meta.label}</div>
-          <div style="font-size:13px;font-weight:800;margin:2px 0;">${escapeHtml(pin.title)}</div>
-          <div style="font-size:12px;color:#475569;margin-bottom:6px;">${escapeHtml(pin.description || '')}</div>
-        </div>`);
+      marker.bindPopup(buildPopupNode(meta, pin));
 
       const hasUpvoted = upvotedPinIds.has(pin.id);
-      const card = document.createElement('div');
+      const card = document.createElement('article');
       card.className = 'editorial-card rounded-2xl p-4 space-y-2';
-      card.innerHTML = `
-        <div class="flex items-center justify-between gap-2">
-          <span class="px-2 py-0.5 rounded-md font-mono text-[10px] font-bold ${meta.badge}">${meta.emoji} ${meta.label}</span>
-          <span class="font-mono text-[11px] text-slate-400">${pin.latitude.toFixed(3)}, ${pin.longitude.toFixed(3)}</span>
-        </div>
-        <h4 class="text-sm font-extrabold text-obsidian cursor-pointer hover:underline">${escapeHtml(pin.title)}</h4>
-        <p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(pin.description || '')}</p>
-        <div class="pt-1 flex items-center justify-between">
-          <button type="button" class="upvote-btn min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition ${hasUpvoted ? 'bg-emeraldSafe text-obsidian' : 'bg-[#F8F7F4] hover:bg-slate-200 text-obsidian border border-[#DCD8CE]'}">▲ ${hasUpvoted ? 'Verified' : 'Upvote'} (${pin.upvotes})</button>
-          <button type="button" class="zoom-btn min-h-[36px] text-xs font-semibold text-slate-600 hover:text-obsidian">Zoom on Map →</button>
-        </div>`;
-      card.querySelector('h4').onclick = () => this.focusPin(pin.latitude, pin.longitude);
-      card.querySelector('.zoom-btn').onclick = () => this.focusPin(pin.latitude, pin.longitude);
-      card.querySelector('.upvote-btn').onclick = () => this.onUpvote(pin.id);
+
+      const topRow = document.createElement('div');
+      topRow.className = 'flex items-center justify-between gap-2';
+      const badge = document.createElement('span');
+      badge.className = `px-2 py-0.5 rounded-md font-mono text-[10px] font-bold ${meta.badge}`;
+      badge.textContent = `${meta.emoji} ${meta.label}`;
+      const coords = document.createElement('span');
+      coords.className = 'font-mono text-[11px] text-slate-600';
+      coords.textContent = `${pin.latitude.toFixed(3)}, ${pin.longitude.toFixed(3)}`;
+      topRow.append(badge, coords);
+
+      const titleBtn = document.createElement('button');
+      titleBtn.type = 'button';
+      titleBtn.className = 'text-left text-sm font-extrabold text-obsidian hover:underline';
+      titleBtn.textContent = pin.title;
+      titleBtn.addEventListener('click', () => this.focusPin(pin.latitude, pin.longitude));
+
+      const desc = document.createElement('p');
+      desc.className = 'text-xs text-slate-600 leading-relaxed';
+      desc.textContent = pin.description || '';
+
+      const actions = document.createElement('div');
+      actions.className = 'pt-1 flex items-center justify-between';
+      const upvoteBtn = document.createElement('button');
+      upvoteBtn.type = 'button';
+      upvoteBtn.className = `min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition ${
+        hasUpvoted ? 'bg-emeraldSafe text-obsidian' : 'bg-[#F8F7F4] hover:bg-slate-200 text-obsidian border border-[#DCD8CE]'
+      }`;
+      upvoteBtn.textContent = `▲ ${hasUpvoted ? 'Verified' : 'Upvote'} (${pin.upvotes})`;
+      upvoteBtn.addEventListener('click', () => this.onUpvote(pin.id));
+
+      const zoomBtn = document.createElement('button');
+      zoomBtn.type = 'button';
+      zoomBtn.className = 'min-h-[36px] text-xs font-semibold text-slate-700 hover:text-obsidian';
+      zoomBtn.textContent = 'Zoom on Map →';
+      zoomBtn.addEventListener('click', () => this.focusPin(pin.latitude, pin.longitude));
+
+      actions.append(upvoteBtn, zoomBtn);
+      card.append(topRow, titleBtn, desc, actions);
       listEl.appendChild(card);
     });
   }

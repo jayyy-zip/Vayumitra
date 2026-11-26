@@ -5,8 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cleanair-copilot"
 version = "0.1.0"
-description = "Open-Source Clean Air & Smog Co-Pilot deterministic backend (Week 1)"
-readme = "README.md"
+description = "Open-Source Clean Air & Smog Co-Pilot deterministic backend"
 requires-python = ">=3.11"
 license = "MIT"
 dependencies = [

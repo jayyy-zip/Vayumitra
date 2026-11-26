@@ -112,6 +112,33 @@ def _build_deterministic_copilot_reply(payload: CopilotAskRequest) -> tuple[str,
     )
 
 
+async def _query_ollama(
+    settings: Settings,
+    system_prompt: str,
+    user_prompt: str,
+) -> str | None:
+    """Query local Ollama chat endpoint and return stripped assistant content or None."""
+    try:
+        async with httpx.AsyncClient(timeout=2.5) as client:
+            resp = await client.post(
+                f"{settings.ollama_base_url.rstrip('/')}/api/chat",
+                json={
+                    "model": settings.ollama_model,
+                    "stream": False,
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                },
+            )
+            if resp.status_code == 200:
+                msg = ((resp.json() or {}).get("message") or {}).get("content", "").strip()
+                return msg or None
+    except httpx.HTTPError:
+        return None
+    return None
+
+
 @router.post("/ask", response_model=CopilotAskResponse)
 async def ask_copilot_endpoint(
     payload: CopilotAskRequest,
@@ -141,33 +168,18 @@ async def ask_copilot_endpoint(
         f"Window={payload.safe_window_summary}, Profile={profile_ctx}"
     )
 
-    try:
-        async with httpx.AsyncClient(timeout=2.5) as client:
-            resp = await client.post(
-                f"{settings.ollama_base_url.rstrip('/')}/api/chat",
-                json={
-                    "model": settings.ollama_model,
-                    "stream": False,
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {
-                            "role": "user",
-                            "content": f"Context: {context_block}\nQuestion: {payload.question}",
-                        },
-                    ],
-                },
-            )
-            if resp.status_code == 200:
-                msg = ((resp.json() or {}).get("message") or {}).get("content", "").strip()
-                if msg:
-                    return CopilotAskResponse(
-                        answer=msg,
-                        source="ollama",
-                        model=settings.ollama_model,
-                        rules_applied=rules,
-                    )
-    except httpx.HTTPError:
-        pass
+    ollama_msg = await _query_ollama(
+        settings,
+        system_prompt,
+        f"Context: {context_block}\nQuestion: {payload.question}",
+    )
+    if ollama_msg:
+        return CopilotAskResponse(
+            answer=ollama_msg,
+            source="ollama",
+            model=settings.ollama_model,
+            rules_applied=rules,
+        )
 
     return CopilotAskResponse(
         answer=fallback_answer,

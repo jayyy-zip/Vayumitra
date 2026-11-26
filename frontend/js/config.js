@@ -6,9 +6,10 @@ export const PRESET_CITIES = {
   Mumbai: { name: 'Mumbai', region: 'Maharashtra', lat: 19.0760, lon: 72.8777 },
 };
 
-export const FASTAPI_BASE_URL = window.location.protocol.startsWith('http')
-  ? window.location.origin
-  : 'http://127.0.0.1:8000';
+export const FASTAPI_BASE_URL =
+  typeof window !== 'undefined' && window.location?.protocol?.startsWith('http')
+    ? window.location.origin
+    : 'http://127.0.0.1:8000';
 
 export const EMISSION_FACTORS_G_PER_KM = {
   car: 170,
