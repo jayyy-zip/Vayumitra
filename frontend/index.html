@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#14171A" />
+  <title>VayuMitra — Local Clean Air &amp; Smog Co-Pilot</title>
+  <link rel="manifest" href="/manifest.json" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] },
+          colors: { cream: '#F8F7F4', obsidian: '#14171A', slateDeep: '#1E293B', emeraldSafe: '#10B981', amberWarn: '#F59E0B', crimsonDanger: '#EF4444' }
+        }
+      }
+    };
+  </script>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-obsidian selection:text-cream">
+
+  <div id="toast-container" aria-live="polite" class="fixed bottom-20 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-2 sm:px-0"></div>
+
+  <header class="sticky top-0 z-40 bg-[#F8F7F4]/95 backdrop-blur-md border-b border-[#E2DFD7]">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3">
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-obsidian text-cream flex items-center justify-center shadow-sm shrink-0">
+            <svg class="w-6 h-6 text-emeraldSafe" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-lg sm:text-2xl font-extrabold tracking-tight text-obsidian leading-none">VayuMitra</h1>
+              <span class="text-[10px] font-mono font-semibold uppercase px-2 py-0.5 rounded-full bg-obsidian text-cream">Open v1</span>
+            </div>
+            <p id="brand-subtitle" class="text-xs text-slate-600 font-medium mt-0.5">Hyper-Local Clean Air &amp; Smog Co-Pilot</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-open-wizard" type="button" class="min-h-[44px] px-3 py-2 rounded-xl border border-[#D4D0C5] bg-white hover:bg-slate-50 text-xs font-semibold text-obsidian transition" aria-label="Open 3-step quick home setup">
+            ✨ <span>Quick Setup</span>
+          </button>
+          <button id="btn-lang-toggle" type="button" class="min-h-[44px] flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#D4D0C5] bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-obsidian transition" aria-label="Switch language between English, Marathi, and Hindi">
+            <span>🇮🇳</span>
+            <span id="lang-toggle-label">EN / मराठी / हिंदी</span>
+          </button>
+          <button id="btn-fastapi-toggle" type="button" class="min-h-[44px] flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-300 bg-slate-900 text-cream hover:bg-slate-800 text-xs font-medium transition" aria-label="Toggle FastAPI backend connection">
+            <span id="fastapi-dot" class="w-2.5 h-2.5 rounded-full bg-emeraldSafe dot-pulse"></span>
+            <span id="fastapi-status-text" class="font-mono text-xs">Connecting...</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-3 pt-3 border-t border-[#E6E3DC] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 lg:pb-0">
+          <span class="text-xs font-mono uppercase tracking-wider text-slate-500 mr-1 shrink-0">City:</span>
+          <button type="button" data-city="Chikhli" class="city-pill min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold transition shrink-0 bg-obsidian text-cream">Chikhli</button>
+          <button type="button" data-city="Akola" class="city-pill min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold transition shrink-0 bg-white border border-[#DCD8CE] text-obsidian hover:bg-slate-100">Akola</button>
+          <button type="button" data-city="Pune" class="city-pill min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold transition shrink-0 bg-white border border-[#DCD8CE] text-obsidian hover:bg-slate-100">Pune</button>
+          <button type="button" data-city="Delhi" class="city-pill min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold transition shrink-0 bg-white border border-[#DCD8CE] text-obsidian hover:bg-slate-100">Delhi</button>
+          <button type="button" data-city="Mumbai" class="city-pill min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold transition shrink-0 bg-white border border-[#DCD8CE] text-obsidian hover:bg-slate-100">Mumbai</button>
+
+          <button type="button" class="btn-gps-trigger ml-1 min-h-[44px] flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition shrink-0">
+            <span>📍</span>
+            <span id="btn-gps-label">Use My GPS</span>
+          </button>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+          <div class="relative w-full sm:w-60">
+            <label for="city-search-input" class="sr-only">Search village, town, or city</label>
+            <input id="city-search-input" type="text" aria-label="Search village, town, or city" placeholder="Search village, town or city..." autocomplete="off" class="w-full min-h-[44px] pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-white border border-[#D4D0C5] rounded-xl focus:outline-none focus:border-obsidian font-medium" />
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" />
+            </svg>
+            <div id="city-search-results" class="hidden absolute left-0 right-0 mt-1 bg-white border border-[#D4D0C5] rounded-xl shadow-xl z-50 overflow-hidden"></div>
+          </div>
+
+          <div id="rule10-badge" aria-live="polite" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-mono">
+            <span id="rule10-text">Regional Model Estimate (No Ground Sensor Within 15 km)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav aria-label="Primary sections" class="bg-white border-b border-[#E2DFD7] sticky top-[122px] sm:top-[118px] lg:top-[114px] z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+      <div id="main-tablist" role="tablist" aria-label="VayuMitra Sections" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-2 scroll-smooth">
+        <button type="button" role="tab" id="tab-air-planner" aria-selected="true" data-tab="air-planner" class="nav-tab flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition bg-obsidian text-cream">
+          <span>🌤️</span><span id="tab-label-air">1. Today's Air &amp; Safe Windows</span>
+        </button>
+        <button type="button" role="tab" id="tab-iaq-coach" aria-selected="false" data-tab="iaq-coach" class="nav-tab flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition text-slate-700 hover:bg-slate-100">
+          <span>🏠</span><span id="tab-label-iaq">2. My Home &amp; IAQ Coach</span>
+        </button>
+        <button type="button" role="tab" id="tab-tools-ledger" aria-selected="false" data-tab="tools-ledger" class="nav-tab flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition text-slate-700 hover:bg-slate-100">
+          <span>🧮</span><span id="tab-label-tools">3. CADR Sizer &amp; Impact Ledger</span>
+        </button>
+        <button type="button" role="tab" id="tab-community-hub" aria-selected="false" data-tab="community-hub" class="nav-tab flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition text-slate-700 hover:bg-slate-100">
+          <span>📍</span><span id="tab-label-map">4. Neighborhood Map &amp; Hub</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 space-y-6 pb-24">
+
+    <section id="section-air-planner" role="tabpanel" aria-labelledby="tab-air-planner" class="tab-section space-y-5">
+      <div class="rounded-2xl bg-slate-100 border border-slate-300 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-700">
+        <div class="flex items-start sm:items-center gap-2.5">
+          <span class="px-2 py-0.5 rounded-md bg-slate-800 text-white font-mono font-bold text-[10px] shrink-0">NON-MEDICAL</span>
+          <p><strong>Environmental Guidance Only:</strong> VayuMitra is not a doctor. If anyone experiences wheezing, chest tightness, or shortness of breath, seek licensed medical care immediately.</p>
+        </div>
+        <button id="btn-simulate-smog" type="button" class="min-h-[44px] px-3 py-1.5 rounded-xl bg-white border border-slate-300 hover:border-crimsonDanger text-xs font-semibold text-obsidian shrink-0 transition self-start sm:self-auto">
+          🧪 Test Severe Smog Mode
+        </button>
+      </div>
+
+      <div id="hero-status-card" aria-live="polite" class="obsidian-card rounded-3xl p-5 sm:p-8 relative overflow-hidden">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div class="space-y-3 max-w-2xl">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="active-city-display" class="font-mono text-xs uppercase tracking-wider text-slate-300">CHIKHLI, MAHARASHTRA</span>
+              <span id="aqi-category-badge" class="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide bg-emeraldSafe text-obsidian">SATISFACTORY</span>
+              <span id="survival-mode-badge" class="hidden px-3 py-1 rounded-full text-xs font-mono font-bold uppercase bg-crimsonDanger text-white">⚠️ SURVIVAL PRIORITY</span>
+              <span id="offline-cache-pill" class="hidden px-2.5 py-1 rounded-full text-[11px] font-mono bg-amber-500/20 text-amber-200 border border-amber-400/40">Offline Cache</span>
+            </div>
+
+            <div id="window-countdown-pill" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-emeraldSafe/15 border border-emeraldSafe/40 text-emeraldSafe text-xs sm:text-sm font-mono font-bold">
+              <span id="window-countdown-text">Calculating live window timer...</span>
+            </div>
+
+            <h2 id="hero-directive-title" class="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-tight">
+              Loading live air quality &amp; wind curve...
+            </h2>
+            <p id="hero-directive-body" class="text-sm sm:text-base text-slate-300 leading-relaxed">
+              Fetching hourly PM2.5, PM10, NO2, and wind speeds to schedule your household's safest cross-ventilation window.
+            </p>
+
+            <div class="pt-2 flex flex-wrap items-center gap-2.5">
+              <button id="btn-voice-readout" type="button" class="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-emeraldSafe text-obsidian hover:bg-emerald-400 text-xs sm:text-sm font-extrabold transition">
+                <span>🔊</span><span id="voice-btn-label">Listen to Today's Plan</span>
+              </button>
+              <a id="btn-whatsapp-share" href="#" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs sm:text-sm font-bold transition">
+                <span>📲</span><span id="whatsapp-btn-label">Share on WhatsApp</span>
+              </a>
+              <div class="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white/10 text-slate-200 text-xs font-mono">
+                <span id="safe-window-summary">Window: --</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:w-96 shrink-0">
+            <div class="rounded-2xl bg-white/8 border border-white/15 p-4">
+              <div class="text-xs font-mono uppercase text-slate-400">PM2.5 Fine Dust</div>
+              <div class="mt-1 flex items-baseline gap-1.5">
+                <span id="metric-pm25" class="text-2xl sm:text-3xl font-mono font-bold text-white">--</span>
+                <span class="text-xs font-mono text-slate-400">µg/m³</span>
+              </div>
+              <div class="text-[11px] text-slate-400 mt-1">WHO 24h limit: 15 µg/m³</div>
+            </div>
+            <div class="rounded-2xl bg-white/8 border border-white/15 p-4">
+              <div class="text-xs font-mono uppercase text-slate-400">PM10 Coarse</div>
+              <div class="mt-1 flex items-baseline gap-1.5">
+                <span id="metric-pm10" class="text-2xl sm:text-3xl font-mono font-bold text-white">--</span>
+                <span class="text-xs font-mono text-slate-400">µg/m³</span>
+              </div>
+              <div class="text-[11px] text-slate-400 mt-1">Road &amp; sweeping dust</div>
+            </div>
+            <div class="rounded-2xl bg-white/8 border border-white/15 p-4">
+              <div class="text-xs font-mono uppercase text-slate-400">NO₂ Traffic Gas</div>
+              <div class="mt-1 flex items-baseline gap-1.5">
+                <span id="metric-no2" class="text-2xl sm:text-3xl font-mono font-bold text-white">--</span>
+                <span class="text-xs font-mono text-slate-400">µg/m³</span>
+              </div>
+              <div class="text-[11px] text-slate-400 mt-1">Vehicle &amp; stove fumes</div>
+            </div>
+            <div class="rounded-2xl bg-white/8 border border-white/15 p-4">
+              <div class="text-xs font-mono uppercase text-slate-400">Wind Speed</div>
+              <div class="mt-1 flex items-baseline gap-1.5">
+                <span id="metric-wind" class="text-2xl sm:text-3xl font-mono font-bold text-emeraldSafe">--</span>
+                <span class="text-xs font-mono text-slate-400">km/h</span>
+              </div>
+              <div class="text-[11px] text-slate-400 mt-1">≥ 8 km/h aids dispersion</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="editorial-card rounded-3xl p-5 sm:p-6 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 id="checklist-title" class="text-base sm:text-lg font-extrabold text-obsidian">Today's Clean Air Habit Checklist</h3>
+            <p id="checklist-subtitle" class="text-xs text-slate-600">Tap each habit as your family completes it today.</p>
+          </div>
+          <span id="habit-streak-badge" class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 font-mono text-xs font-bold">🔥 0 Day Streak</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <label for="chk-window" class="min-h-[44px] flex items-center gap-3 p-3.5 rounded-2xl bg-[#F8F7F4] border border-[#E2DFD7] cursor-pointer hover:border-obsidian transition">
+            <input type="checkbox" id="chk-window" class="w-5 h-5 accent-obsidian rounded shrink-0" />
+            <span id="chk-label-window" class="text-xs sm:text-sm font-semibold text-obsidian">Checked today's safe window before opening doors</span>
+          </label>
+          <label for="chk-mop" class="min-h-[44px] flex items-center gap-3 p-3.5 rounded-2xl bg-[#F8F7F4] border border-[#E2DFD7] cursor-pointer hover:border-obsidian transition">
+            <input type="checkbox" id="chk-mop" class="w-5 h-5 accent-obsidian rounded shrink-0" />
+            <span id="chk-label-mop" class="text-xs sm:text-sm font-semibold text-obsidian">Used wet mop instead of dry broom indoors</span>
+          </label>
+          <label for="chk-exhaust" class="min-h-[44px] flex items-center gap-3 p-3.5 rounded-2xl bg-[#F8F7F4] border border-[#E2DFD7] cursor-pointer hover:border-obsidian transition">
+            <input type="checkbox" id="chk-exhaust" class="w-5 h-5 accent-obsidian rounded shrink-0" />
+            <span id="chk-label-exhaust" class="text-xs sm:text-sm font-semibold text-obsidian">Used kitchen exhaust / covered pots while cooking</span>
+          </label>
+        </div>
+
+        <div id="checklist-complete-banner" aria-live="polite" class="hidden rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs sm:text-sm font-bold text-emerald-900">
+          🌿 <span id="checklist-complete-text">Your home's indoor dust load is ~50% lower today!</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 editorial-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-lg font-extrabold text-obsidian">24-Hour Diurnal Smog &amp; Wind Curve</h3>
+              <p class="text-xs sm:text-sm text-slate-600">Tap any hour bar to inspect exact PM2.5, wind speed &amp; window advice.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-xs font-medium">
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-emeraldSafe inline-block"></span>Safe Window</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-amberWarn inline-block"></span>Moderate</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-crimsonDanger inline-block"></span>Keep Sealed</span>
+              <span class="flex items-center gap-1.5"><span class="w-4 h-0.5 bg-slate-800 inline-block"></span>Wind (km/h)</span>
+            </div>
+          </div>
+
+          <div class="w-full overflow-x-auto pb-2">
+            <div id="diurnal-svg-container" class="min-w-[540px] w-full"></div>
+          </div>
+
+          <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 font-mono">
+            <span>Safe Window = PM2.5 ≤ 25th Percentile AND Wind ≥ 8.0 km/h (Disabled if min PM2.5 &gt; 150 µg/m³)</span>
+            <span id="data-timestamp">Updated: Just now</span>
+          </div>
+        </div>
+
+        <div class="editorial-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between bg-white">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-mono uppercase tracking-wider text-slate-500">Selected Hour Breakdown</span>
+              <span id="inspected-hour-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emeraldSafe/15 text-emerald-800">Safe Window</span>
+            </div>
+
+            <div class="mt-3 flex items-baseline justify-between">
+              <h4 id="inspected-hour-time" class="text-3xl font-mono font-extrabold text-obsidian">--:--</h4>
+              <span id="inspected-hour-day" class="text-xs font-mono text-slate-500">Today</span>
+            </div>
+
+            <div class="mt-4 grid grid-cols-2 gap-2.5">
+              <div class="p-3 rounded-2xl bg-[#F8F7F4] border border-[#E6E3DC]">
+                <div class="text-[11px] font-mono text-slate-500">Hourly PM2.5</div>
+                <div id="inspected-pm25" class="text-lg font-mono font-bold text-obsidian mt-0.5">-- µg/m³</div>
+              </div>
+              <div class="p-3 rounded-2xl bg-[#F8F7F4] border border-[#E6E3DC]">
+                <div class="text-[11px] font-mono text-slate-500">Wind Speed</div>
+                <div id="inspected-wind" class="text-lg font-mono font-bold text-obsidian mt-0.5">-- km/h</div>
+              </div>
+              <div class="p-3 rounded-2xl bg-[#F8F7F4] border border-[#E6E3DC]">
+                <div class="text-[11px] font-mono text-slate-500">Hourly PM10</div>
+                <div id="inspected-pm10" class="text-lg font-mono font-bold text-obsidian mt-0.5">-- µg/m³</div>
+              </div>
+              <div class="p-3 rounded-2xl bg-[#F8F7F4] border border-[#E6E3DC]">
+                <div class="text-[11px] font-mono text-slate-500">Hourly NO₂</div>
+                <div id="inspected-no2" class="text-lg font-mono font-bold text-obsidian mt-0.5">-- µg/m³</div>
+              </div>
+            </div>
+
+            <div class="mt-4 p-4 rounded-2xl bg-slate-900 text-cream space-y-1.5">
+              <div class="text-xs font-mono uppercase text-emeraldSafe">Recommended Household Action</div>
+              <p id="inspected-action-text" aria-live="polite" class="text-sm leading-relaxed text-slate-200">
+                Select any bar on the 24-hour chart to view exact window, kitchen exhaust, and commute guidance.
+              </p>
+            </div>
+          </div>
+
+          <button id="btn-customize-home" type="button" class="mt-5 min-h-[44px] w-full py-3 px-4 rounded-2xl bg-[#F8F7F4] hover:bg-slate-200 border border-[#D4D0C5] text-xs sm:text-sm font-bold text-obsidian transition flex items-center justify-center gap-2">
+            <span>Customize for My Home Setup</span><span>→</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section id="section-iaq-coach" role="tabpanel" aria-labelledby="tab-iaq-coach" hidden class="tab-section space-y-6">
+      <div class="editorial-card rounded-3xl p-5 sm:p-6 space-y-3">
+        <div>
+          <span class="text-xs font-mono uppercase tracking-wider text-emerald-700 font-bold">1-Tap Visual Home Presets</span>
+          <h2 class="text-lg sm:text-xl font-extrabold text-obsidian mt-0.5">Choose Your Closest Home Setup</h2>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <button type="button" data-preset="ground_road" class="min-h-[44px] text-left p-4 rounded-2xl border border-[#DCD8CE] bg-[#F8F7F4] hover:border-obsidian transition space-y-1">
+            <div class="text-lg">🏘️</div>
+            <div class="text-xs sm:text-sm font-extrabold text-obsidian">Ground / 1st Floor Near Main Road</div>
+            <div class="text-[11px] text-slate-600">Prioritizes wet mopping &amp; door draft sealing</div>
+          </button>
+          <button type="button" data-preset="high_rise" class="min-h-[44px] text-left p-4 rounded-2xl border border-[#DCD8CE] bg-[#F8F7F4] hover:border-obsidian transition space-y-1">
+            <div class="text-lg">🏢</div>
+            <div class="text-xs sm:text-sm font-extrabold text-obsidian">High-Rise Apartment (4th+ Floor)</div>
+            <div class="text-[11px] text-slate-600">Focuses on wind cross-ventilation &amp; exhaust</div>
+          </button>
+          <button type="button" data-preset="village_home" class="min-h-[44px] text-left p-4 rounded-2xl border border-[#DCD8CE] bg-[#F8F7F4] hover:border-obsidian transition space-y-1">
+            <div class="text-lg">🏡</div>
+            <div class="text-xs sm:text-sm font-extrabold text-obsidian">Semi-Urban / Village Home</div>
+            <div class="text-[11px] text-slate-600">Zero-cost airing &amp; chulha smoke isolation</div>
+          </button>
+          <button type="button" data-preset="kids_elders" class="min-h-[44px] text-left p-4 rounded-2xl border border-[#DCD8CE] bg-[#F8F7F4] hover:border-obsidian transition space-y-1">
+            <div class="text-lg">👶</div>
+            <div class="text-xs sm:text-sm font-extrabold text-obsidian">Family with Toddlers or Elders</div>
+            <div class="text-[11px] text-slate-600">Activates Clean Air Safe Room protocol</div>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 editorial-card rounded-3xl p-5 sm:p-6 space-y-5">
+          <div>
+            <span class="text-xs font-mono uppercase tracking-wider text-emerald-700 font-bold">Household Profile</span>
+            <h3 class="text-xl font-extrabold text-obsidian mt-0.5">Fine-Tune Your Home</h3>
+            <p class="text-xs sm:text-sm text-slate-600 mt-1">Actions adapt immediately to your budget tier, floor, and stove setup.</p>
+          </div>
+
+          <div class="space-y-2">
+            <span class="block text-xs font-mono uppercase font-bold text-slate-700">1. Budget Tier</span>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <button type="button" data-budget="zero_cost" class="budget-btn min-h-[44px] p-3 rounded-2xl border-2 text-left transition border-obsidian bg-obsidian text-cream">
+                <div class="text-xs font-mono font-bold">₹0 / FREE</div>
+                <div class="text-xs font-semibold mt-0.5">Zero-Cost Habits</div>
+              </button>
+              <button type="button" data-budget="diy_low_cost" class="budget-btn min-h-[44px] p-3 rounded-2xl border-2 text-left transition border-[#DCD8CE] bg-white text-obsidian hover:bg-slate-50">
+                <div class="text-xs font-mono font-bold">₹1.5k–3.5k</div>
+                <div class="text-xs font-semibold mt-0.5">DIY Low-Cost</div>
+              </button>
+              <button type="button" data-budget="appliance_ready" class="budget-btn min-h-[44px] p-3 rounded-2xl border-2 text-left transition border-[#DCD8CE] bg-white text-obsidian hover:bg-slate-50">
+                <div class="text-xs font-mono font-bold">HEPA / AC</div>
+                <div class="text-xs font-semibold mt-0.5">Appliance Ready</div>
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs font-bold">
+              <label for="profile-floor" class="text-slate-700">2. Floor Level</label>
+              <span id="profile-floor-val" class="font-mono text-obsidian">1st Floor</span>
+            </div>
+            <input id="profile-floor" type="range" min="0" max="15" value="1" aria-label="Floor level" aria-valuemin="0" aria-valuemax="15" aria-valuenow="1" class="w-full" />
+            <div class="flex justify-between text-[11px] font-mono text-slate-400">
+              <span>Ground (0)</span><span>5th</span><span>10th</span><span>15th+</span>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <span class="block text-xs font-mono uppercase font-bold text-slate-700">3. Primary Cooking Fuel</span>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button type="button" data-fuel="lpg" class="fuel-btn min-h-[44px] py-2 px-3 rounded-xl border text-xs font-bold transition bg-obsidian text-cream border-obsidian">LPG Gas</button>
+              <button type="button" data-fuel="induction" class="fuel-btn min-h-[44px] py-2 px-3 rounded-xl border text-xs font-bold transition bg-white text-obsidian border-[#DCD8CE]">Induction</button>
+              <button type="button" data-fuel="biomass" class="fuel-btn min-h-[44px] py-2 px-3 rounded-xl border text-xs font-bold transition bg-white text-obsidian border-[#DCD8CE]">Wood / Chulha</button>
+              <button type="button" data-fuel="mixed" class="fuel-btn min-h-[44px] py-2 px-3 rounded-xl border text-xs font-bold transition bg-white text-obsidian border-[#DCD8CE]">Mixed</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label for="profile-road" class="min-h-[44px] flex items-center justify-between p-3 rounded-2xl bg-[#F8F7F4] border border-[#E2DFD7] cursor-pointer">
+              <span class="text-xs font-bold text-obsidian">Near Main Road / Dust</span>
+              <input id="profile-road" type="checkbox" checked class="w-5 h-5 accent-obsidian rounded" />
+            </label>
+            <label for="profile-exhaust" class="min-h-[44px] flex items-center justify-between p-3 rounded-2xl bg-[#F8F7F4] border border-[#E2DFD7] cursor-pointer">
+              <span class="text-xs font-bold text-obsidian">Kitchen Exhaust Fan</span>
+              <input id="profile-exhaust" type="checkbox" class="w-5 h-5 accent-obsidian rounded" />
+            </label>
+          </div>
+
+          <div class="space-y-2">
+            <span class="block text-xs font-mono uppercase font-bold text-slate-700">4. Vulnerable Family Members</span>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" data-vuln="child" class="vuln-chip min-h-[44px] px-3 py-1.5 rounded-xl border text-xs font-bold transition bg-obsidian border-obsidian text-cream">👶 Children / Toddlers</button>
+              <button type="button" data-vuln="elderly" class="vuln-chip min-h-[44px] px-3 py-1.5 rounded-xl border text-xs font-semibold transition bg-white border-[#DCD8CE] text-obsidian">🧓 Elderly (60+)</button>
+              <button type="button" data-vuln="asthma_sensitivity" class="vuln-chip min-h-[44px] px-3 py-1.5 rounded-xl border text-xs font-semibold transition bg-white border-[#DCD8CE] text-obsidian">🫁 Asthma / Sensitivity</button>
+            </div>
+          </div>
+
+          <button id="btn-save-profile" type="button" class="min-h-[44px] w-full py-3 px-4 rounded-2xl bg-obsidian hover:bg-slate-800 text-cream text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 shadow-sm">
+            <span>💾</span><span>Save Household Profile &amp; Sync</span>
+          </button>
+        </div>
+
+        <div class="lg:col-span-7 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xl font-extrabold text-obsidian">Your Personalized Indoor Air Coach</h3>
+              <p class="text-xs sm:text-sm text-slate-600">Filtered strictly for your budget tier and home setup.</p>
+            </div>
+            <span id="iaq-active-tier-badge" class="px-3 py-1 rounded-full bg-emeraldSafe/15 text-emerald-900 font-mono text-xs font-bold self-start">TIER 0: ₹0 ZERO-COST HABITS</span>
+          </div>
+          <div id="iaq-recommendations-list" aria-live="polite" class="space-y-4"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="section-tools-ledger" role="tabpanel" aria-labelledby="tab-tools-ledger" hidden class="tab-section space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="editorial-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between space-y-5">
+          <div class="space-y-4">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <span class="text-xs font-mono uppercase tracking-wider text-slate-500 font-bold">Deterministic Tool 01</span>
+                <h2 class="text-xl font-extrabold text-obsidian mt-0.5">Room CADR &amp; DIY Filter Sizer</h2>
+                <p class="text-xs sm:text-sm text-slate-600 mt-1">Exact Clean Air Delivery Rate needed to clean room air 5 times/hour.</p>
+              </div>
+              <div class="inline-flex rounded-xl bg-[#F8F7F4] p-1 border border-[#DCD8CE] shrink-0">
+                <button id="unit-ft-btn" type="button" class="min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-obsidian text-cream transition">Feet</button>
+                <button id="unit-m-btn" type="button" class="min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-mono font-bold text-slate-600 transition">Meters</button>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-[#F8F7F4] border border-[#E2DFD7] flex flex-col items-center">
+              <div class="text-[11px] font-mono uppercase text-slate-500 mb-2">Live 2D Room Scale &amp; DIY Filter Placement</div>
+              <div id="cadr-room-visual" class="w-full flex justify-center"></div>
+            </div>
+
+            <div class="space-y-3 pt-1">
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-1"><label for="cadr-len">Room Length</label><span id="cadr-len-label" class="font-mono text-obsidian">14 ft</span></div>
+                <input id="cadr-len" type="range" min="6" max="40" step="1" value="14" aria-label="Room length" aria-valuemin="6" aria-valuemax="40" aria-valuenow="14" class="w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-1"><label for="cadr-wid">Room Width</label><span id="cadr-wid-label" class="font-mono text-obsidian">12 ft</span></div>
+                <input id="cadr-wid" type="range" min="6" max="40" step="1" value="12" aria-label="Room width" aria-valuemin="6" aria-valuemax="40" aria-valuenow="12" class="w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-1"><label for="cadr-hgt">Ceiling Height</label><span id="cadr-hgt-label" class="font-mono text-obsidian">10 ft</span></div>
+                <input id="cadr-hgt" type="range" min="7" max="18" step="0.5" value="10" aria-label="Ceiling height" aria-valuemin="7" aria-valuemax="18" aria-valuenow="10" class="w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-1"><label for="cadr-ach">Target Air Changes / Hour (ACH)</label><span id="cadr-ach-label" class="font-mono text-obsidian">5 ACH</span></div>
+                <input id="cadr-ach" type="range" min="3" max="8" step="1" value="5" aria-label="Target air changes per hour" aria-valuemin="3" aria-valuemax="8" aria-valuenow="5" class="w-full" />
+              </div>
+            </div>
+          </div>
+
+          <div class="obsidian-card rounded-2xl p-5 space-y-4">
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <div class="text-[11px] font-mono uppercase text-slate-400">Required CADR (Metric)</div>
+                <div class="mt-1 flex items-baseline gap-1.5">
+                  <span id="cadr-out-m3h" aria-live="polite" class="text-2xl sm:text-3xl font-mono font-extrabold text-emeraldSafe">238</span>
+                  <span class="text-xs font-mono text-slate-300">m³/h</span>
+                </div>
+              </div>
+              <div>
+                <div class="text-[11px] font-mono uppercase text-slate-400">Required CADR (CFM)</div>
+                <div class="mt-1 flex items-baseline gap-1.5">
+                  <span id="cadr-out-cfm" aria-live="polite" class="text-2xl sm:text-3xl font-mono font-extrabold text-white">140</span>
+                  <span class="text-xs font-mono text-slate-300">CFM</span>
+                </div>
+              </div>
+            </div>
+            <div class="pt-3 border-t border-white/15 space-y-1.5">
+              <div class="text-xs font-mono text-slate-400">Formula: <span id="cadr-formula-text" class="text-slate-200">--</span></div>
+              <p id="cadr-practical-advice" class="text-xs sm:text-sm text-emerald-300 font-medium leading-relaxed"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="editorial-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between space-y-5">
+          <div class="space-y-4">
+            <div>
+              <span class="text-xs font-mono uppercase tracking-wider text-slate-500 font-bold">Deterministic Tool 02 • Impact Ledger</span>
+              <h2 class="text-xl font-extrabold text-obsidian mt-0.5">What-If Habit Impact Simulator</h2>
+              <p class="text-xs sm:text-sm text-slate-600 mt-1">Quantify verified CO₂ reductions, fuel savings, and indoor PM2.5 drops.</p>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-[#F8F7F4] border border-[#E2DFD7] space-y-3">
+              <div class="text-xs font-mono uppercase font-bold text-obsidian">A. Commute Shift Calculator</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="sim-current-mode" class="block text-[11px] font-bold text-slate-600 mb-1">Current Vehicle</label>
+                  <select id="sim-current-mode" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white border border-[#D4D0C5] text-xs font-semibold text-obsidian">
+                    <option value="car">Petrol / Diesel Car (170 g/km)</option>
+                    <option value="two_wheeler">Two-Wheeler / Scooter (45 g/km)</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="sim-new-mode" class="block text-[11px] font-bold text-slate-600 mb-1">Alternative Mode</label>
+                  <select id="sim-new-mode" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white border border-[#D4D0C5] text-xs font-semibold text-obsidian">
+                    <option value="metro_bus">Public Bus / Metro (22 g/km)</option>
+                    <option value="carpool">Shared Carpool — 3 Riders (57 g/km)</option>
+                    <option value="green_walk_cycle">Walk / Cycle — Green Residential Lane (0 g/km)</option>
+                    <option value="arterial_walk_cycle">Walk / Cycle — Main Arterial Road (0 g/km)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div>
+                  <div class="flex justify-between text-[11px] font-bold mb-1"><label for="sim-dist">One-Way Distance</label><span id="sim-dist-label" class="font-mono">8 km</span></div>
+                  <input id="sim-dist" type="range" min="1" max="40" value="8" aria-label="One-way commute distance in km" aria-valuemin="1" aria-valuemax="40" aria-valuenow="8" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex justify-between text-[11px] font-bold mb-1"><label for="sim-days">Days Shifted / Week</label><span id="sim-days-label" class="font-mono">3 days/wk</span></div>
+                  <input id="sim-days" type="range" min="1" max="6" value="3" aria-label="Days shifted per week" aria-valuemin="1" aria-valuemax="6" aria-valuenow="3" class="w-full" />
+                </div>
+              </div>
+
+              <div id="rule06-warning-box" aria-live="polite" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs space-y-1">
+                <div class="font-mono font-bold text-amber-800">⚠️ INHALED DOSE WARNING</div>
+                <p id="rule06-warning-text"></p>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-[#F8F7F4] border border-[#E2DFD7] space-y-2.5">
+              <div class="text-xs font-mono uppercase font-bold text-obsidian">B. Indoor Exposure Reduction Habits</div>
+              <label for="sim-habit-cooking" class="min-h-[44px] flex items-center justify-between gap-2 text-xs cursor-pointer">
+                <span class="font-semibold text-obsidian">Run Exhaust + Lid-On Cooking <span class="text-emerald-700 font-mono">(-55% kitchen PM2.5)</span></span>
+                <input id="sim-habit-cooking" type="checkbox" checked class="w-5 h-5 accent-obsidian rounded" />
+              </label>
+              <label for="sim-habit-mopping" class="min-h-[44px] flex items-center justify-between gap-2 text-xs cursor-pointer">
+                <span class="font-semibold text-obsidian">Wet-Mop Instead of Dry Broom <span class="text-emerald-700 font-mono">(-50% dust resuspension)</span></span>
+                <input id="sim-habit-mopping" type="checkbox" checked class="w-5 h-5 accent-obsidian rounded" />
+              </label>
+              <label for="sim-habit-sealing" class="min-h-[44px] flex items-center justify-between gap-2 text-xs cursor-pointer">
+                <span class="font-semibold text-obsidian">Damp-Towel Door Seal in Peak Smog <span class="text-emerald-700 font-mono">(-40% infiltration)</span></span>
+                <input id="sim-habit-sealing" type="checkbox" class="w-5 h-5 accent-obsidian rounded" />
+              </label>
+            </div>
+          </div>
+
+          <div class="obsidian-card rounded-2xl p-5 space-y-3">
+            <div class="grid grid-cols-3 gap-3 text-center">
+              <div>
+                <div class="text-[10px] font-mono uppercase text-slate-400">Weekly CO₂ Saved</div>
+                <div id="ledger-weekly-co2" aria-live="polite" class="text-xl sm:text-2xl font-mono font-extrabold text-emeraldSafe mt-1">7.1 kg</div>
+              </div>
+              <div class="border-x border-white/15">
+                <div class="text-[10px] font-mono uppercase text-slate-400">Annual CO₂ Saved</div>
+                <div id="ledger-annual-co2" class="text-xl sm:text-2xl font-mono font-extrabold text-white mt-1">369 kg</div>
+              </div>
+              <div>
+                <div class="text-[10px] font-mono uppercase text-slate-400">Indoor Peak Drop</div>
+                <div id="ledger-indoor-drop" class="text-xl sm:text-2xl font-mono font-extrabold text-amberWarn mt-1">-53%</div>
+              </div>
+            </div>
+            <div id="ledger-metaphor-bar" class="pt-3 border-t border-white/15 text-xs text-emerald-300 font-medium text-center">
+              Saves ~₹288/week in fuel &amp; cuts smoke exposure equal to ~18 cigarettes/month indoors.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="section-community-hub" role="tabpanel" aria-labelledby="tab-community-hub" hidden class="tab-section space-y-6">
+      <div class="editorial-card rounded-3xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-mono uppercase tracking-wider text-emerald-700 font-bold">OpenStreetMap + Community Action</span>
+          <h2 class="text-xl font-extrabold text-obsidian mt-0.5">Neighborhood Clean Air Shelters &amp; Smoke Reports</h2>
+          <p class="text-xs sm:text-sm text-slate-600 mt-0.5">Find filtered public spaces, report open burning (auto-expires in 24h), or join neighborhood carpools.</p>
+        </div>
+        <button id="btn-open-pin-modal" type="button" class="min-h-[44px] px-4 py-3 rounded-2xl bg-obsidian hover:bg-slate-800 text-cream text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 shrink-0 shadow-sm">
+          <span>➕</span><span>Report Hotspot / Add Shelter / Carpool</span>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" data-pinfilter="all" class="pin-filter-btn min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold bg-obsidian text-cream transition">All Community Pins</button>
+        <button type="button" data-pinfilter="clean_air_shelter" class="pin-filter-btn min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-[#DCD8CE] text-obsidian hover:bg-emerald-50 transition">🟢 Clean Air Shelters</button>
+        <button type="button" data-pinfilter="smoke_hotspot" class="pin-filter-btn min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-[#DCD8CE] text-obsidian hover:bg-red-50 transition">🔴 Smoke Hotspots (24h Live)</button>
+        <button type="button" data-pinfilter="carpool_route" class="pin-filter-btn min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-[#DCD8CE] text-obsidian hover:bg-amber-50 transition">🟡 School &amp; Office Carpools</button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 editorial-card rounded-3xl p-3 relative">
+          <div id="community-map" role="region" aria-label="Neighborhood Clean Air Shelters and Smoke Hotspots Map"></div>
+          <div class="mt-2.5 px-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-500">
+            <span>Tip: Click anywhere on the map to pre-fill coordinates for a new report.</span>
+            <span id="map-coords-readout">Center: 20.3489, 76.2564</span>
+          </div>
+        </div>
+        <div class="lg:col-span-5 space-y-3 max-h-[500px] overflow-y-auto pr-1" id="community-pins-list"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <button id="btn-open-copilot" type="button" aria-label="Open Ask VayuMitra Co-Pilot chat drawer" class="fixed bottom-5 right-5 z-40 min-h-[48px] px-4 py-3 rounded-full bg-obsidian text-cream border border-emeraldSafe/50 shadow-2xl hover:bg-slate-800 flex items-center gap-2 text-xs sm:text-sm font-extrabold transition">
+    <span>💬</span><span>Ask Air Co-Pilot</span>
+  </button>
+
+  <dialog id="welcome-wizard-dialog" closedby="any" aria-labelledby="wizard-title">
+    <div class="bg-white border border-[#DCD8CE] rounded-3xl max-w-lg w-[92vw] p-6 space-y-5 shadow-2xl mx-auto my-8">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span class="text-[11px] font-mono uppercase font-bold text-emerald-700">30-Second Family Setup • No Login Required</span>
+          <h1 id="wizard-title" class="text-xl font-extrabold text-obsidian mt-0.5">Personalize VayuMitra for Your Home</h1>
+        </div>
+        <form method="dialog">
+          <button type="submit" value="skip" class="min-h-[44px] min-w-[44px] rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 font-bold" aria-label="Close setup">✕</button>
+        </form>
+      </div>
+
+      <div class="space-y-2">
+        <div class="text-xs font-mono font-bold uppercase text-slate-600">Step 1: Where is your home?</div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="btn-gps-trigger min-h-[44px] px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-bold">📍 Use My GPS</button>
+          <button type="button" data-city="Chikhli" class="city-pill min-h-[44px] px-3 py-2 rounded-xl border border-[#DCD8CE] text-xs font-bold hover:bg-slate-100">Chikhli</button>
+          <button type="button" data-city="Akola" class="city-pill min-h-[44px] px-3 py-2 rounded-xl border border-[#DCD8CE] text-xs font-bold hover:bg-slate-100">Akola</button>
+          <button type="button" data-city="Pune" class="city-pill min-h-[44px] px-3 py-2 rounded-xl border border-[#DCD8CE] text-xs font-bold hover:bg-slate-100">Pune</button>
+          <button type="button" data-city="Delhi" class="city-pill min-h-[44px] px-3 py-2 rounded-xl border border-[#DCD8CE] text-xs font-bold hover:bg-slate-100">Delhi</button>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="text-xs font-mono font-bold uppercase text-slate-600">Step 2: Who lives with you?</div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-vuln="child" class="vuln-chip min-h-[44px] px-3 py-2 rounded-xl border text-xs font-bold bg-obsidian border-obsidian text-cream">👶 Kids</button>
+          <button type="button" data-vuln="elderly" class="vuln-chip min-h-[44px] px-3 py-2 rounded-xl border text-xs font-semibold bg-white border-[#DCD8CE] text-obsidian">🧓 Elders (60+)</button>
+          <button type="button" data-vuln="asthma_sensitivity" class="vuln-chip min-h-[44px] px-3 py-2 rounded-xl border text-xs font-semibold bg-white border-[#DCD8CE] text-obsidian">🫁 Breathing Sensitivity</button>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="text-xs font-mono font-bold uppercase text-slate-600">Step 3: Budget for air fixes?</div>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-budget="zero_cost" class="budget-btn min-h-[44px] p-2.5 rounded-xl border-2 border-obsidian bg-obsidian text-cream text-xs font-bold text-center">₹0 Free Habits</button>
+          <button type="button" data-budget="diy_low_cost" class="budget-btn min-h-[44px] p-2.5 rounded-xl border-2 border-[#DCD8CE] bg-white text-obsidian text-xs font-bold text-center">₹2k DIY Filter</button>
+          <button type="button" data-budget="appliance_ready" class="budget-btn min-h-[44px] p-2.5 rounded-xl border-2 border-[#DCD8CE] bg-white text-obsidian text-xs font-bold text-center">Air Purifier</button>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="btn-finish-wizard" type="button" autofocus class="min-h-[44px] w-full py-3 px-4 rounded-2xl bg-emeraldSafe hover:bg-emerald-400 text-obsidian text-sm font-extrabold transition">
+          See Today's Action Plan →
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="pin-modal" closedby="any" aria-labelledby="pin-modal-title">
+    <div class="bg-white border border-[#DCD8CE] rounded-3xl max-w-md w-[92vw] p-6 space-y-4 shadow-2xl mx-auto my-8">
+      <div class="flex items-center justify-between">
+        <h1 id="pin-modal-title" class="text-lg font-extrabold text-obsidian">Add Community Pin</h1>
+        <form method="dialog">
+          <button type="submit" value="cancel" class="min-h-[44px] min-w-[44px] rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 font-bold" aria-label="Close modal">✕</button>
+        </form>
+      </div>
+
+      <form id="new-pin-form" class="space-y-3.5">
+        <div>
+          <label for="new-pin-type" class="block text-xs font-mono uppercase font-bold text-slate-700 mb-1">Pin Category</label>
+          <select id="new-pin-type" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D4D0C5] text-xs sm:text-sm font-semibold text-obsidian bg-white">
+            <option value="smoke_hotspot">🔴 Smoke / Dust Hotspot (Auto-expires in 24h)</option>
+            <option value="clean_air_shelter">🟢 Clean Air Shelter (Filtered Public Space)</option>
+            <option value="carpool_route">🟡 Neighborhood Carpool Route</option>
+          </select>
+        </div>
+        <div>
+          <label for="new-pin-title" class="block text-xs font-mono uppercase font-bold text-slate-700 mb-1">Title / Landmark</label>
+          <input id="new-pin-title" type="text" autofocus required placeholder="e.g., Open waste burning near Bus Stand" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D4D0C5] text-xs sm:text-sm font-medium text-obsidian" />
+        </div>
+        <div>
+          <label for="new-pin-desc" class="block text-xs font-mono uppercase font-bold text-slate-700 mb-1">Details for Neighbors</label>
+          <textarea id="new-pin-desc" rows="2" required placeholder="Describe smoke intensity, shelter AC/HEPA, or carpool timing..." class="w-full px-3 py-2 rounded-xl border border-[#D4D0C5] text-xs sm:text-sm font-medium text-obsidian"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label for="new-pin-lat" class="block text-[11px] font-mono text-slate-500 mb-1">Latitude</label>
+            <input id="new-pin-lat" type="number" step="any" required class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D4D0C5] text-xs font-mono bg-[#F8F7F4]" />
+          </div>
+          <div>
+            <label for="new-pin-lon" class="block text-[11px] font-mono text-slate-500 mb-1">Longitude</label>
+            <input id="new-pin-lon" type="number" step="any" required class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D4D0C5] text-xs font-mono bg-[#F8F7F4]" />
+          </div>
+        </div>
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button id="btn-cancel-pin-modal" type="button" class="min-h-[44px] px-4 py-2.5 rounded-xl border border-[#D4D0C5] text-xs font-bold text-slate-700 hover:bg-slate-50">Cancel</button>
+          <button type="submit" class="min-h-[44px] px-5 py-2.5 rounded-xl bg-obsidian text-cream text-xs font-bold hover:bg-slate-800">Drop Pin on Map</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="copilot-drawer" closedby="any" aria-labelledby="copilot-drawer-title">
+    <div class="bg-[#F8F7F4] border-l border-[#DCD8CE] h-full w-full flex flex-col shadow-2xl">
+      <div class="bg-obsidian text-cream px-5 py-4 flex items-center justify-between">
+        <div>
+          <h1 id="copilot-drawer-title" class="text-base font-extrabold">💬 Ask VayuMitra Co-Pilot</h1>
+          <p class="text-[11px] font-mono text-emeraldSafe">Ollama / Deterministic Guardrails</p>
+        </div>
+        <form method="dialog">
+          <button type="submit" value="close" class="min-h-[44px] min-w-[44px] rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center font-bold" aria-label="Close Co-Pilot">✕</button>
+        </form>
+      </div>
+
+      <div class="p-3 bg-white border-b border-[#E2DFD7] flex flex-wrap gap-1.5">
+        <button type="button" data-question="Can kids play outside right now?" class="copilot-chip min-h-[36px] px-2.5 py-1 rounded-xl bg-[#F8F7F4] hover:bg-slate-200 border border-[#DCD8CE] text-[11px] font-semibold text-obsidian text-left">Can kids play outside right now?</button>
+        <button type="button" data-question="How do I reduce tadka/frying smoke without a chimney?" class="copilot-chip min-h-[36px] px-2.5 py-1 rounded-xl bg-[#F8F7F4] hover:bg-slate-200 border border-[#DCD8CE] text-[11px] font-semibold text-obsidian text-left">Reduce tadka smoke without chimney?</button>
+        <button type="button" data-question="Show me how to build a ₹2,000 DIY air filter" class="copilot-chip min-h-[36px] px-2.5 py-1 rounded-xl bg-[#F8F7F4] hover:bg-slate-200 border border-[#DCD8CE] text-[11px] font-semibold text-obsidian text-left">Build a ₹2,000 DIY air filter</button>
+        <button type="button" data-question="Which route is safest for my morning walk?" class="copilot-chip min-h-[36px] px-2.5 py-1 rounded-xl bg-[#F8F7F4] hover:bg-slate-200 border border-[#DCD8CE] text-[11px] font-semibold text-obsidian text-left">Safest morning walk route?</button>
+      </div>
+
+      <div id="copilot-messages" aria-live="polite" class="flex-1 overflow-y-auto p-4 space-y-3 text-xs sm:text-sm">
+        <div class="p-3.5 rounded-2xl bg-white border border-[#E2DFD7] text-obsidian">
+          Ask anything about today's safe ventilation windows, cooking smoke, budget fixes, or commute exposure.
+        </div>
+      </div>
+
+      <form id="copilot-form" class="p-3 bg-white border-t border-[#E2DFD7] flex items-center gap-2">
+        <label for="copilot-input" class="sr-only">Ask VayuMitra a question</label>
+        <input id="copilot-input" type="text" autofocus required aria-label="Ask VayuMitra a question" placeholder="Ask about windows, kids, tadka, or masks..." class="flex-1 min-h-[44px] px-3 py-2 rounded-xl border border-[#D4D0C5] text-xs sm:text-sm bg-[#F8F7F4]" />
+        <button type="submit" class="min-h-[44px] px-4 py-2 rounded-xl bg-obsidian text-cream text-xs font-bold hover:bg-slate-800">Send</button>
+      </form>
+    </div>
+  </dialog>
+
+  <footer class="border-t border-[#E2DFD7] bg-white py-5">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <div><strong class="text-obsidian">VayuMitra</strong> • 100% Open-Source Stack (Open-Meteo, OpenAQ, OpenStreetMap + Leaflet, FastAPI + Ollama).</div>
+      <div class="font-mono text-[11px]">Deterministic Math • Non-Medical • Budget-First</div>
+    </div>
+  </footer>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

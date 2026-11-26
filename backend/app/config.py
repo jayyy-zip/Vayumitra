@@ -41,6 +41,17 @@ class Settings(BaseSettings):
     openaq_max_radius_km: float = Field(default=15.0, ge=0.5, le=25.0)
     http_timeout_seconds: float = Field(default=10.0, ge=1.0, le=60.0)
 
+    # Strict CORS origins (comma-separated in ALLOWED_ORIGINS env var)
+    allowed_origins_raw: str = Field(
+        default="http://localhost:3000,http://127.0.0.1:5500,http://127.0.0.1:8000,https://vayumitra-copilot.onrender.com",
+        validation_alias="ALLOWED_ORIGINS",
+    )
+
+    @property
+    def allowed_origins(self) -> list[str]:
+        """Return parsed list of allowed CORS origins."""
+        return [o.strip() for o in self.allowed_origins_raw.split(",") if o.strip()]
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -1,15 +1,16 @@
 FROM python:3.11-slim
 
-WORKDIR /app
+WORKDIR /app/backend
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-COPY pyproject.toml README.md ./
+COPY backend/pyproject.toml backend/README.md ./
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir .
 
-COPY app ./app
+COPY backend/app ./app
+COPY frontend /app/frontend
 
 EXPOSE 8000
 

@@ -3,7 +3,7 @@ services:
     name: vayumitra-copilot
     runtime: docker
     dockerfilePath: ./backend/Dockerfile
-    dockerContext: ./backend
+    dockerContext: .
     plan: free
     healthCheckPath: /health
     envVars:
@@ -19,3 +19,5 @@ services:
         value: https://api.openaq.org/v3
       - key: OPENAQ_MAX_RADIUS_KM
         value: "15.0"
+      - key: ALLOWED_ORIGINS
+        value: https://vayumitra-copilot.onrender.com,http://localhost:3000,http://127.0.0.1:8000
