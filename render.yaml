@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: vayumitra-copilot
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        value: sqlite+aiosqlite:///./cleanair_local.db
+      - key: OPEN_METEO_AIR_URL
+        value: https://air-quality-api.open-meteo.com/v1/air-quality
+      - key: OPEN_METEO_WEATHER_URL
+        value: https://api.open-meteo.com/v1/forecast
+      - key: OPENAQ_API_URL
+        value: https://api.openaq.org/v3
+      - key: OPENAQ_MAX_RADIUS_KM
+        value: "15.0"
