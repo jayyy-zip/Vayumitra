@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# Environment & Local DB
+.env
+*.db
+*.sqlite
+*.sqlite3
+
+# Node / Frontend (Week 3)
+node_modules/
+.next/
+out/
+
+# OS
+.DS_Store
